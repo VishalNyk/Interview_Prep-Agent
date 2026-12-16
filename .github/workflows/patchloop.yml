@@ -1,0 +1,45 @@
+# Written by `patchloop schedule --manual`. Runs PatchLoop on GitHub's servers when
+# started by hand (Actions tab > Run workflow, or the PatchLoop dashboard).
+# A fix upgrades, tests and opens one PR (or updates the open one); a scan only reports.
+name: "PatchLoop"
+
+on:
+  workflow_dispatch:
+    inputs:
+      command:
+        description: "fix: upgrade, test and open or update one PR. scan: only report."
+        type: choice
+        options: [fix, scan]
+        default: fix
+      severity:
+        description: "Lowest severity to include (HIGH means critical and high)"
+        type: choice
+        options: [CRITICAL, HIGH, MEDIUM, LOW]
+        default: HIGH
+      packages:
+        description: "fix only these packages (comma-separated), at any severity; empty: all"
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+  pull-requests: write
+  id-token: write  # proves to the results URL which repo and run the results are from
+
+concurrency:  # one PatchLoop run at a time; a new one waits for the running one
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: AyushSingh012/PatchLoop@v0
+        with:
+          command: ${{ inputs.command || 'fix' }}
+          min-severity: ${{ inputs.severity }}
+          packages: ${{ inputs.packages }}
+          results-url: "https://patchloop-ui.vercel.app/api/results"
